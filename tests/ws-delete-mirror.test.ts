@@ -11,7 +11,7 @@
 //   T-01 (misuse):    capo-activation.sh must NOT reference .claude/agents/capo.md
 //   T-02 (misuse):    pre-edit-write-guard.sh must NOT list ".claude/agents" in PROTECTED_PREFIXES
 //   T-03 (boundary):  capo-activation.sh DOES reference agents/capo.md (canonical path)
-//   T-04 (boundary):  ws-00-pre-relay-kill.test.ts T-02 describe block is deleted/cleaned up
+//   T-04 (boundary):  tests/ws-00-pre-relay-kill.test.ts no longer exists on disk
 //   T-05 (golden):    package.json has a dev:install script
 //   T-06 (golden):    scripts/local-dev-install.sh exists and contains "claude plugin"
 //   T-07 (golden):    .gitignore still contains the .claude entry (regression guard)
@@ -20,7 +20,10 @@
 //   T-01: PASSES — hooks/capo-activation.sh updated to reference "agents/capo.md"
 //   T-02: PASSES — ".claude/agents" removed from PROTECTED_PREFIXES in pre-edit-write-guard.sh
 //   T-03: PASSES — hook contains "agents/capo.md" (canonical plugin source path, no .claude/ prefix)
-//   T-04: PASSES — T-02 mirror-parity describe block removed from ws-00-pre-relay-kill.test.ts
+//   T-04: PASSES — tests/ws-00-pre-relay-kill.test.ts deleted entirely by DRIFT-4
+//     (see docs/drift-analysis-and-plan-2026-07.md); this superseded the original T-04 intent
+//     (checking the file's content no longer contained a stale "T-02 mirror-parity" block) —
+//     with the whole file gone, the check is now "the file must not exist."
 //   T-05: PASSES — package.json scripts["dev:install"] added
 //   T-06: PASSES — scripts/local-dev-install.sh created with "claude plugin" commands
 //   T-07: PASSES — .gitignore has `.claude/agents/` + `.claude/skills/` (blanket replaced by ws-clean-claude-mirrors)
@@ -120,25 +123,33 @@ describe("ws-delete-mirror", () => {
   });
 
   // =============================================================================
-  // T-04 — BOUNDARY
-  // ws-00-pre-relay-kill.test.ts T-02 describe block must be deleted or renamed.
+  // T-04 — BOUNDARY (UPDATED — DRIFT-4)
+  // tests/ws-00-pre-relay-kill.test.ts must no longer exist on disk.
   //
-  // The existing T-02 mirror-parity block in ws-00-pre-relay-kill.test.ts tests
-  // that .claude/agents/capo.md is identical to agents/capo.md when the mirror
-  // is present. After mirror deletion, the mirror will never exist, so the describe
-  // block is permanently a no-op. Keeping the dead describe block misleads future
-  // readers into thinking mirror-parity is still being enforced.
+  // Original ws-delete-mirror intent: the T-02 mirror-parity describe block inside
+  // ws-00-pre-relay-kill.test.ts tested that .claude/agents/capo.md matched
+  // agents/capo.md when the mirror was present. After mirror deletion, that block
+  // was removed (content-level fix) rather than the whole file.
   //
-  // Dev must either delete the block entirely or replace it with a comment explaining
-  // that the mirror was deleted as part of ws-delete-mirror. The assertion is that
-  // the exact describe label "T-02 mirror-parity" no longer appears in the file.
+  // DRIFT-4 (docs/drift-analysis-and-plan-2026-07.md) subsequently deletes the
+  // entire ws-00-pre-relay-kill.test.ts file: it characterized the OLD named
+  // relay/GATEWAY_SPAWN_REQUEST machinery, which has since been fully removed from
+  // the codebase. A content-level assertion against a file that no longer exists
+  // would throw ENOENT rather than fail cleanly, so the check is now existential:
+  // the file must be absent. This also acts as a regression guard against
+  // accidentally re-adding the file with stale relay-model content.
   // =============================================================================
-  describe("T-04 boundary — ws-00-pre-relay-kill.test.ts T-02 mirror-parity block must be removed", () => {
-    it("T-04: tests/ws-00-pre-relay-kill.test.ts does NOT contain 'T-02 mirror-parity'", () => {
-      // PASSES: the "T-02 mirror-parity" describe block has been removed from
-      //   ws-00-pre-relay-kill.test.ts as part of ws-delete-mirror.
-      const content = fs.readFileSync(RELAY_KILL_TEST_PATH, "utf8");
-      expect(content).not.toContain("T-02 mirror-parity");
+  describe("T-04 boundary — tests/ws-00-pre-relay-kill.test.ts must not exist (deleted by DRIFT-4)", () => {
+    it("T-04: tests/ws-00-pre-relay-kill.test.ts does NOT exist on disk", () => {
+      // PASSES: ws-00-pre-relay-kill.test.ts was deleted entirely by DRIFT-4 — it
+      //   characterized the old named relay/GATEWAY_SPAWN_REQUEST machinery, which
+      //   has been fully removed from the codebase. See docs/drift-analysis-and-plan-2026-07.md.
+      const exists = fs.existsSync(RELAY_KILL_TEST_PATH);
+      expect(
+        exists,
+        `tests/ws-00-pre-relay-kill.test.ts must not exist at ${RELAY_KILL_TEST_PATH} — ` +
+          "it was deleted by DRIFT-4 as obsolete relay-architecture characterization tests."
+      ).toBe(false);
     });
   });
 

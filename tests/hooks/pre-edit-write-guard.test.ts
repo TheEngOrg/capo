@@ -1,8 +1,12 @@
 // WS-SEC-03 — passing (post-impl, CAD gate 2)
 // WS-SEC-05 — passing (post-impl, CAD gate 2)
+// DRIFT-1 — passing (post-impl, CAD gate 2): TEO_PROJECT_ROOT fixture now
+// carries a .teo-for-claude-version marker (see beforeAll below) so the new
+// TEO-context check in pre-edit-write-guard.sh does not fail-open here.
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { execSync } from "node:child_process";
+import * as fs from "node:fs";
 import * as path from "node:path";
 
 // =============================================================================
@@ -33,9 +37,22 @@ import * as path from "node:path";
 
 const SCRIPT = path.join(__dirname, "../../src/plugin/hooks/pre-edit-write-guard.sh");
 
-// Stable project root — does NOT need to exist on disk; realpath
-// --canonicalize-missing resolves paths even when targets are absent.
+// Stable project root — does NOT need to exist on disk for path-canonicalization
+// purposes (realpath --canonicalize-missing resolves paths even when targets
+// are absent). It DOES need to exist now, though, so the TEO-context marker
+// check (DRIFT-1) below can find ".teo-for-claude-version" under it — every
+// test in this file exercises PROTECTED_PREFIXES behavior, which only fires
+// once the guard has confirmed TEO context.
 const TEO_PROJECT_ROOT = "/tmp/teo-test-project";
+
+// Ensure the fixture root exists and carries a TEO-context marker before any
+// test in this file runs, so the pre-edit-write-guard.sh TEO-context check
+// (DRIFT-1) does not fail-open and mask the PROTECTED_PREFIXES assertions
+// this file is actually testing.
+beforeAll(() => {
+  fs.mkdirSync(TEO_PROJECT_ROOT, { recursive: true });
+  fs.writeFileSync(path.join(TEO_PROJECT_ROOT, ".teo-for-claude-version"), "1.0.0\n");
+});
 
 /**
  * Build the stdin JSON payload for an Edit tool invocation.

@@ -45,6 +45,7 @@
 #
 # Fail-open cases (exit 0 with WARN):
 #   - jq not found
+#   - no .teo-for-claude-version marker at PROJECT_ROOT (not a TEO-enabled project)
 #   - file_path missing from tool input
 #   - tool_name not Edit or Write
 #
@@ -100,6 +101,25 @@ fi
 
 if ! command -v jq > /dev/null 2>&1; then
   printf 'WARN: jq not found -- pre-edit-write-guard check skipped (fail-open)\n' >&2
+  exit 0
+fi
+
+# ─── TEO-context check ───────────────────────────────────────────────────────
+# Fail-open unless the resolved PROJECT_ROOT is a TEO-enabled project (marker
+# file present). Prevents the guard from blocking Edit/Write in ANY repo where
+# the capo/TEO plugin happens to be active, even repos with no TEO context.
+# Marker presence, not content, gates the check (see
+# docs/drift-analysis-and-plan-2026-07.md, "Problem A").
+#
+# NOTE: this root-level ".teo-for-claude-version" is a DIFFERENT file from
+# ".claude/.teo-for-claude-version" (gitignored, release.sh-maintained,
+# content-gated version record with an "edition:" field — see
+# tests/ws-mg-cleanup.test.ts). The two are intentionally separate: this one
+# is a presence-gated scope marker for the write guard; the .claude/ copy is
+# an unrelated release-version record. Do not conflate or de-duplicate them.
+
+if [[ ! -f "${PROJECT_ROOT}/.teo-for-claude-version" ]]; then
+  printf 'WARN: no .teo-for-claude-version marker at project root -- pre-edit-write-guard check skipped (fail-open)\n' >&2
   exit 0
 fi
 
